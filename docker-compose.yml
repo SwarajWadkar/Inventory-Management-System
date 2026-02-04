@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: inventory-mongodb
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: inventory-backend
+    ports:
+      - '5000:5000'
+    environment:
+      MONGO_URI: mongodb://admin:admin123@mongodb:27017/inventory_management?authSource=admin
+      NODE_ENV: production
+      JWT_ACCESS_SECRET: your_access_token_secret_key_production
+      JWT_REFRESH_SECRET: your_refresh_token_secret_key_production
+      CLIENT_URL: http://localhost:5173
+      SOCKET_CORS_ORIGIN: http://localhost:5173
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
